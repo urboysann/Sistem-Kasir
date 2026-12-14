@@ -11,7 +11,10 @@ class ProductController extends Controller
 {
     public function index()
     {
-        $products = DB::table('products')->orderBy('id')->get();
+        $products = DB::table('products')
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->get();
 
         return response()->json([
             'data' => $products,
@@ -21,7 +24,7 @@ class ProductController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'sku' => ['required', 'string', 'max:50', 'unique:products,sku'],
+            'sku' => ['nullable', 'string', 'max:50', 'unique:products,sku'],
             'name' => ['required', 'string', 'max:150'],
             'price' => ['required', 'numeric', 'min:0'],
             'is_taxable' => ['boolean'],
@@ -29,11 +32,14 @@ class ProductController extends Controller
             'is_active' => ['boolean'],
         ]);
 
+        $rawSku = trim((string) ($validated['sku'] ?? ''));
+        $sku = $rawSku !== '' ? strtoupper($rawSku) : $this->generateUniqueSku($validated['name']);
+
         $isTaxable = $validated['is_taxable'] ?? true;
         $taxRate = $isTaxable ? ($validated['tax_rate'] ?? 11.00) : 0.00;
 
         $id = DB::table('products')->insertGetId([
-            'sku' => strtoupper(trim($validated['sku'])),
+            'sku' => $sku,
             'name' => trim($validated['name']),
             'price' => round((float) $validated['price'], 2),
             'is_taxable' => $isTaxable,
@@ -107,5 +113,20 @@ class ProductController extends Controller
         return response()->json([
             'message' => 'Produk dinonaktifkan.',
         ]);
+    }
+
+    /**
+     * Generate a unique uppercase SKU from the product name when none is provided.
+     */
+    private function generateUniqueSku(string $name): string
+    {
+        $clean = strtoupper((string) preg_replace('/[^A-Za-z0-9]+/', '', $name));
+        $prefix = substr($clean !== '' ? $clean : 'PRD', 0, 6);
+
+        do {
+            $candidate = 'PRD-'.$prefix.'-'.strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
+        } while (DB::table('products')->where('sku', $candidate)->exists());
+
+        return $candidate;
     }
 }

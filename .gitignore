@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 *.log
 .DS_Store
 .env
@@ -6,6 +5,7 @@
 .env.production
 .phpactor.json
 .phpunit.result.cache
+/.claude/
 /.codex
 /.cursor/
 /.idea
@@ -14,7 +14,12 @@
 /.vagrant
 /.vscode
 /.zed
+/AGENTS.md
+/CLAUDE.md
+/.mcp.json
+/boost.json
 /auth.json
+/ngrok.exe
 /node_modules
 /public/build
 /public/fonts-manifest.dev.json
@@ -29,36 +34,3 @@ Homestead.yaml
 Thumbs.db
 npm-debug.log
 yarn-error.log
-=======
-/vendor/
-node_modules/
-npm-debug.log
-yarn-error.log
-
-# Laravel 4 specific
-bootstrap/compiled.php
-app/storage/
-
-# Laravel 5 & Lumen specific
-public/storage
-public/hot
-
-# Laravel 5 & Lumen specific with changed public path
-public_html/storage
-public_html/hot
-
-storage/*.key
-.env
-Homestead.yaml
-Homestead.json
-/.vagrant
-.phpunit.result.cache
-/.phpunit.cache
-
-/public/build
-/storage/pail
-.env.backup
-.env.production
-.phpactor.json
-auth.json
->>>>>>> 51f6e61f778dc555371f752b82f66bd2cb6813cf

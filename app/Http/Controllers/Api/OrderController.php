@@ -17,8 +17,7 @@ class OrderController extends Controller
         private readonly OrderService $orderService,
         private readonly MidtransService $midtransService,
         private readonly LedgerService $ledgerService
-    ) {
-    }
+    ) {}
 
     public function index()
     {
@@ -29,11 +28,15 @@ class OrderController extends Controller
         ]);
     }
 
-    public function show(int $id)
+    public function show(Request $request, int $id)
     {
         $order = DB::table('orders')->where('id', $id)->first();
         if (! $order) {
             return response()->json(['message' => 'Order tidak ditemukan.'], 404);
+        }
+
+        if ($request->boolean('sync') && $order->status === 'pending' && $order->payment_method !== 'cash') {
+            $order = $this->midtransService->syncOrderStatus($order, $this->ledgerService);
         }
 
         $items = DB::table('order_items')
@@ -51,11 +54,33 @@ class OrderController extends Controller
             ->orderByDesc('id')
             ->first();
 
+        $paymentGateway = null;
+        if ($payment && ! empty($payment->payment_payload)) {
+            $decoded = json_decode((string) $payment->payment_payload, true);
+            if (is_array($decoded)) {
+                $qrCodeUrl = null;
+                foreach ($decoded['actions'] ?? [] as $action) {
+                    if (($action['name'] ?? '') === 'generate-qr-code' && ! empty($action['url'])) {
+                        $qrCodeUrl = (string) $action['url'];
+                        break;
+                    }
+                }
+
+                $paymentGateway = [
+                    'qr_code_url' => $qrCodeUrl,
+                    'qr_string' => $decoded['qr_string'] ?? null,
+                    'redirect_url' => $decoded['redirect_url'] ?? null,
+                    'actions' => $decoded['actions'] ?? [],
+                ];
+            }
+        }
+
         return response()->json([
             'data' => [
                 'order' => $order,
                 'items' => $items,
                 'payment_transaction' => $payment,
+                'payment_gateway' => $paymentGateway,
             ],
         ]);
     }
@@ -98,7 +123,7 @@ class OrderController extends Controller
                                 'updated_at' => now(),
                             ]);
 
-                        $referenceId = 'AUTO-SETTLE-' . ($order->order_code ?? $order->id);
+                        $referenceId = 'AUTO-SETTLE-'.($order->order_code ?? $order->id);
 
                         $this->ledgerService->recordPaidOrder(
                             $order,
@@ -132,7 +157,7 @@ class OrderController extends Controller
             ], 422);
         } catch (Throwable $e) {
             return response()->json([
-                'message' => 'Gagal memproses transaksi Midtrans: ' . $e->getMessage(),
+                'message' => 'Gagal memproses transaksi Midtrans: '.$e->getMessage(),
             ], 500);
         }
     }
